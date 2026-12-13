@@ -15,14 +15,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 3
+          fetch-depth: 10
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
-      - run: git fetch origin main:refs/remotes/origin/main --depth=1
+      - run: git update-ref refs/remotes/origin/main 1c0d80d7105ec396a9d176173f4bceedebd07497
       - run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg
       - run: bun install --frozen-lockfile
       - name: Build shared dependencies
