@@ -1,0 +1,42 @@
+name: Slideshow validation
+on:
+  push:
+    branches: [codex/validate-slideshow]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PUPPETEER_SKIP_DOWNLOAD: '1'
+      HYPERFRAMES_NO_TELEMETRY: '1'
+      HYPERFRAMES_NO_UPDATE_CHECK: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: git fetch origin main:refs/remotes/origin/main --depth=1
+      - run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg
+      - run: bun install --frozen-lockfile
+      - name: Build shared dependencies
+        run: |
+          bun run --sequential --filter '@hyperframes/{parsers,lint,studio-server,share}' build
+          bun run --filter @hyperframes/core build
+      - name: Parser tests with CI clock
+        run: NODE_OPTIONS="--import $PWD/scripts/test-clock-ahead.mjs" bun run --cwd packages/parsers test --maxWorkers=2
+      - run: bun run --cwd packages/parsers typecheck
+      - name: Changed-file checks
+        run: |
+          bunx --no-install oxlint packages/parsers/src/slideshow/parseSlideshow.ts packages/parsers/src/slideshow/parseSlideshow.test.ts
+          bunx --no-install oxfmt --check packages/parsers/src/slideshow/parseSlideshow.ts packages/parsers/src/slideshow/parseSlideshow.test.ts
+          node scripts/check-comment-citations.mjs
+          node scripts/comment-ratchet.mjs
+      - name: Fallow audit
+        run: bunx --no-install fallow audit --base origin/main --fail-on-issues
